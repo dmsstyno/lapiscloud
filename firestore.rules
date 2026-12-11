@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'dimasajja983@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // 1. Admins Registry (Strictly Private)
+    match /admins/{userId} {
+      allow get: if request.auth != null
+        && request.auth.token.email_verified == true
+        && (request.auth.token.email == 'dimasajja983@gmail.com' || request.auth.uid == userId);
+      allow list: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'dimasajja983@gmail.com'
+        && resource.data.role == 'admin';
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'dimasajja983@gmail.com'
+        && request.resource.data.keys().hasOnly(['uid', 'role', 'displayName', 'createdAt'])
+        && request.resource.data.keys().size() == 4
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'admin'
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 100;
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'dimasajja983@gmail.com'
+        && userId != request.auth.uid;
+    }
+
+    // 2. Storage Buckets (Public Read-Only, Admin Write)
+    match /buckets/{bucketId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && bucketId.matches('^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$')
+        && request.resource.data.keys().hasOnly(['id', 'name', 'description', 'ownerId', 'isDefault', 'quotaBytes', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().size() == 8
+        && request.resource.data.id == bucketId
+        && request.resource.data.name == bucketId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.quotaBytes is number && request.resource.data.quotaBytes > 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['description', 'quotaBytes', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 3. Folders Subcollection (Public Read-Only, Admin Write)
+    match /buckets/{bucketId}/folders/{folderId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'bucketId', 'name', 'parentFolderId', 'ownerId', 'createdAt'])
+        && request.resource.data.keys().size() == 6
+        && request.resource.data.id == folderId
+        && request.resource.data.bucketId == bucketId
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/buckets/$(bucketId));
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+      allow delete: if isAdmin();
+    }
+
+    // 4. Files Metadata (Public Read-Only, Admin Write)
+    match /files/{fileId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+            'id', 'name', 'format', 'mimeType', 'sizeBytes',
+            'bucketId', 'folderId', 'folderName',
+            'storageProvider', 'storagePath', 'downloadUrl',
+            'ownerId', 'uploadedByName', 'uploadedAt'
+          ])
+        && request.resource.data.keys().size() == 14
+        && request.resource.data.id == fileId
+        && request.resource.data.format in ['PDF', 'DOCX', 'XLSX', 'JPG', 'PNG']
+        && request.resource.data.sizeBytes is number && request.resource.data.sizeBytes > 0 && request.resource.data.sizeBytes <= 52428800
+        && request.resource.data.storageProvider in ['firebase-storage', 'firestore-chunks', 'indexeddb-fallback']
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.uploadedAt == request.time
+        && existsAfter(/databases/$(database)/documents/buckets/$(request.resource.data.bucketId)/folders/$(request.resource.data.folderId));
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'folderId', 'folderName']);
+      allow delete: if isAdmin();
+    }
+
+    // 5. Activity Audit Logs (Public Read-Only, Admin Write)
+    match /activityLogs/{logId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'action', 'targetName', 'bucketId', 'detail', 'actorId', 'actorName', 'createdAt'])
+        && request.resource.data.keys().size() == 8
+        && request.resource.data.id == logId
+        && request.resource.data.action in ['CREATE_BUCKET', 'DELETE_BUCKET', 'CREATE_FOLDER', 'DELETE_FOLDER', 'UPLOAD_FILE', 'DELETE_FILE', 'DOWNLOAD_FILE', 'SEED_CLOUD']
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 6. System Sentinel Document
+    match /system/{docId} {
+      allow get: if docId == 'seedStatus' || isAdmin();
+      allow create: if docId == 'seedStatus'
+        && isAdmin()
+        && request.resource.data.keys().hasOnly(['seeded', 'seededBy', 'seededAt'])
+        && request.resource.data.keys().size() == 3
+        && request.resource.data.seeded is bool
+        && request.resource.data.seededBy == request.auth.uid
+        && request.resource.data.seededAt == request.time;
+    }
+
+    // 7. Connectivity Check Probe
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // 8. Cloud File Binary Fallback Chunks (Public Read by File ID, Admin Write)
+    match /fileContents/{fileId} {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['fileId', 'mimeType', 'chunkCount', 'ownerId', 'createdAt'])
+        && request.resource.data.keys().size() == 5
+        && request.resource.data.fileId == fileId
+        && request.resource.data.mimeType is string && request.resource.data.mimeType.size() <= 128
+        && request.resource.data.chunkCount is number && request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 25
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get, list: if true;
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['index', 'data', 'ownerId'])
+          && request.resource.data.keys().size() == 3
+          && request.resource.data.index is number && request.resource.data.index >= 0 && request.resource.data.index < 25
+          && request.resource.data.data is string && request.resource.data.data.size() <= 700000
+          && request.resource.data.ownerId == request.auth.uid;
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}

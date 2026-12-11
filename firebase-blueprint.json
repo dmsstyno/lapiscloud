@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registered institution administrator authorized to manage cloud buckets, folders, and files.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "displayName", "createdAt"]
+    },
+    "Bucket": {
+      "title": "Bucket",
+      "description": "Cloud storage bucket container for academic institution document categories.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "quotaBytes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "description", "ownerId", "isDefault", "quotaBytes", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Hierarchical folder inside a cloud storage bucket.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-. ]+$"
+        },
+        "parentFolderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "bucketId", "name", "parentFolderId", "ownerId", "createdAt"]
+    },
+    "StoredFile": {
+      "title": "StoredFile",
+      "description": "Academic document metadata stored in Firestore with binary payload in Storage or IndexedDB.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "format": {
+          "type": "string",
+          "enum": ["PDF", "DOCX", "XLSX", "JPG", "PNG"]
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "bucketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        },
+        "folderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "folderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "storageProvider": {
+          "type": "string",
+          "enum": ["firebase-storage", "firestore-chunks", "indexeddb-fallback"]
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "format",
+        "mimeType",
+        "sizeBytes",
+        "bucketId",
+        "folderId",
+        "folderName",
+        "storageProvider",
+        "storagePath",
+        "downloadUrl",
+        "ownerId",
+        "uploadedByName",
+        "uploadedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log entry for storage operations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "CREATE_BUCKET",
+            "DELETE_BUCKET",
+            "CREATE_FOLDER",
+            "DELETE_FOLDER",
+            "UPLOAD_FILE",
+            "DELETE_FILE",
+            "DOWNLOAD_FILE",
+            "SEED_CLOUD"
+          ]
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "bucketId": {
+          "type": "string",
+          "maxLength": 63
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "actorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "action", "targetName", "bucketId", "detail", "actorId", "actorName", "createdAt"]
+    },
+    "SystemSeedStatus": {
+      "title": "SystemSeedStatus",
+      "description": "Sentinel record indicating initial cloud demo buckets have been provisioned once.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "seededBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seeded", "seededBy", "seededAt"]
+    },
+    "FileContent": {
+      "title": "FileContent",
+      "description": "Cloud binary manifest enabling cross-device preview and download when Firebase Storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "maxLength": 128 },
+        "mimeType": { "type": "string", "maxLength": 128 },
+        "chunkCount": { "type": "number" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileId", "mimeType", "chunkCount", "ownerId", "createdAt"]
+    },
+    "FileContentChunk": {
+      "title": "FileContentChunk",
+      "description": "Base64-encoded binary slice of an uploaded file.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 700000 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["index", "data", "ownerId"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized institution administrators."
+    },
+    "/buckets/{bucketId}": {
+      "schema": { "$ref": "#/entities/Bucket" },
+      "description": "Top-level storage buckets managed by institution admins."
+    },
+    "/buckets/{bucketId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Folders nested under a specific storage bucket."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/StoredFile" },
+      "description": "Uploaded document metadata indexed for global search across all buckets."
+    },
+    "/fileContents/{fileId}": {
+      "schema": { "$ref": "#/entities/FileContent" },
+      "description": "Cross-device binary manifest for uploaded files."
+    },
+    "/fileContents/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/FileContentChunk" },
+      "description": "Chunked base64 file payloads."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "User activity logs for storage auditing."
+    },
+    "/system/{docId}": {
+      "schema": { "$ref": "#/entities/SystemSeedStatus" },
+      "description": "System sentinel documents for one-time initialization."
+    }
+  }
+}
